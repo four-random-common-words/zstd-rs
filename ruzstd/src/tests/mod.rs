@@ -869,3 +869,48 @@ fn verbose_disabled() {
     use crate::VERBOSE;
     assert_eq!(VERBOSE, false);
 }
+
+#[test]
+#[cfg(feature = "std")]
+fn test_read_decoded_block_by_block() {
+    use crate::decoding::{BlockDecodingStrategy, FrameDecoder};
+    use std::fs;
+
+    let compressed = fs::read("./decodecorpus_files/z000088.zst").unwrap();
+    let original = fs::read("./decodecorpus_files/z000088").unwrap();
+    let mut source = compressed.as_slice();
+    let mut decoder = FrameDecoder::new();
+    decoder.init(&mut source).unwrap();
+
+    let mut output = Vec::new();
+    let mut chunk = [0u8; 1000];
+    let mut handed_out_before_end = false;
+
+    while !decoder.is_finished() {
+        decoder
+            .decode_blocks(&mut source, BlockDecodingStrategy::UptoBlocks(1))
+            .unwrap();
+
+        loop {
+            let copied = decoder.read_decoded(&mut chunk);
+
+            if copied == 0 {
+                break;
+            }
+
+            handed_out_before_end |= !decoder.is_finished();
+            output.extend_from_slice(&chunk[..copied]);
+        }
+    }
+
+    assert_eq!(decoder.decoded_unread(), 0);
+    assert!(handed_out_before_end);
+    assert_eq!(output, original);
+
+    #[cfg(feature = "hash")]
+    {
+        if let Some(expected) = decoder.get_checksum_from_data() {
+            assert_eq!(decoder.get_calculated_checksum(), Some(expected));
+        }
+    }
+}

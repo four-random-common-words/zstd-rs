@@ -4,6 +4,10 @@ This document records the changes made between versions, starting with version 0
 
 # After 0.9.1 (Current)
 
+* Add `FrameDecoder::read_decoded` and `FrameDecoder::decoded_unread`, which hand out decoded bytes as soon as
+  their block is decoded instead of only once they leave the window, so a cut-off input yields everything decoded
+* Stop reserving the whole window when a `FrameDecoder` is reset for a new frame; the buffer grows with the output
+
 * Reject oversized compressed block bodies before growing the decoder buffer
 
 * Apply the per-block decoded size limit to a block's literals, including blocks with no sequences
